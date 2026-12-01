@@ -4,6 +4,8 @@
   (@nojb, #132)
 + Add support for CURLOPT_PATH_AS_IS.
   (@Khady, #130)
++ Add support for CURLOPT_SOCKOPTFUNCTION.
+  (@lukepalmer, #131)
 * Fix [get_private] on a handle without a private value: it returned an
   invalid string. It now returns "".
   (@lukepalmer, #135)
