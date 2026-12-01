@@ -56,6 +56,9 @@
 (rule
  (alias runtest)
  (action (run ./test_reset.exe)))
+
+(rule
+ (alias runtest)
  (action (run ./test_sockopt.exe)))
 
 (rule
