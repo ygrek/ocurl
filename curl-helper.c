@@ -4937,7 +4937,7 @@ enum
 typedef struct ml_multi_handle ml_multi_handle;
 
 #define Multi_val(v) (*(ml_multi_handle**)Data_custom_val(v))
-#define CURLM_val(v) (Multi_val(v)->handle)
+#define CURLM_val(v) (get_multi(v)->handle)
 
 static struct custom_operations curl_multi_ops = {
   "ygrek.curl_multi",
@@ -4994,6 +4994,13 @@ static void raise_multi_cerror(char const* func, CURLMcode code)
 static void check_mcode(char const* func, CURLMcode code)
 {
   if (code != CURLM_OK) raise_multi_cerror(func,code);
+}
+
+static ml_multi_handle* get_multi(value v)
+{
+  ml_multi_handle* multi = Multi_val(v);
+  if (NULL == multi) raise_multi_error("multi handle used after cleanup");
+  return multi;
 }
 
 value caml_curl_multi_init(value unit)
@@ -5415,7 +5422,7 @@ static int curlm_sock_cb(CURL *e, curl_socket_t sock, int what, void *cbp, void 
 value caml_curl_multi_socketfunction(value v_multi, value v_cb)
 {
   CAMLparam2(v_multi, v_cb);
-  ml_multi_handle* multi = Multi_val(v_multi);
+  ml_multi_handle* multi = get_multi(v_multi);
 
   Store_field(multi->values, curlmopt_socket_function, v_cb);
 
@@ -5441,7 +5448,7 @@ static int curlm_timer_cb(CURLM *multi, long timeout_ms, void *userp)
 value caml_curl_multi_timerfunction(value v_multi, value v_cb)
 {
   CAMLparam2(v_multi, v_cb);
-  ml_multi_handle* multi = Multi_val(v_multi);
+  ml_multi_handle* multi = get_multi(v_multi);
 
   Store_field(multi->values, curlmopt_timer_function, v_cb);
 
@@ -5454,7 +5461,7 @@ value caml_curl_multi_timerfunction(value v_multi, value v_cb)
 value caml_curl_multi_closesocketfunction(value v_multi, value v_cb)
 {
   CAMLparam2(v_multi, v_cb);
-  ml_multi_handle* multi = Multi_val(v_multi);
+  ml_multi_handle* multi = get_multi(v_multi);
 
   Store_field(multi->values, curlmopt_closesocket_function, v_cb);
 
@@ -5466,7 +5473,7 @@ value caml_curl_multi_timeout(value v_multi)
   CAMLparam1(v_multi);
   long ms = 0;
   CURLMcode rc = CURLM_OK;
-  ml_multi_handle* multi = Multi_val(v_multi);
+  ml_multi_handle* multi = get_multi(v_multi);
 
   rc = curl_multi_timeout(multi->handle, &ms);
 
@@ -5568,7 +5575,7 @@ value caml_curl_multi_setopt(value v_multi, value option)
 {
     CAMLparam2(v_multi, option);
     CAMLlocal1(data);
-    CURLM *handle = Multi_val(v_multi)->handle;
+    CURLM *handle = CURLM_val(v_multi);
     const CURLMOptionMapping* thisOption = NULL;
     static const value* exception = NULL;
 
