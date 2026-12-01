@@ -3302,7 +3302,23 @@ SETOPT_STRING( SSH_HOST_PUBLIC_KEY_MD5)
 #endif
 
 #if HAVE_DECL_CURLOPT_COPYPOSTFIELDS
-SETOPT_STRING( COPYPOSTFIELDS)
+static void handle_COPYPOSTFIELDS(Connection *conn, value option)
+{
+    CAMLparam1(option);
+    CURLcode result = curl_easy_setopt(conn->handle, CURLOPT_COPYPOSTFIELDS, String_val(option));
+
+    if (result != CURLE_OK)
+    {
+        /* libcurl keeps the previous post data on failure. Drop it, or a larger
+           POSTFIELDSIZE makes libcurl read past its end. */
+        curl_easy_setopt(conn->handle, CURLOPT_POSTFIELDS, NULL);
+        free_if(conn->curl_POSTFIELDS);
+        conn->curl_POSTFIELDS = NULL;
+        raiseError(conn, result);
+    }
+
+    CAMLreturn0;
+}
 #endif
 
 #if HAVE_DECL_CURLOPT_PROXY_TRANSFER_MODE

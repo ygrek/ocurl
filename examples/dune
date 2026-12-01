@@ -19,11 +19,13 @@
  (names
   opar
   ocurl_test_threads
+  test_copypostfields
   test_ws)
  (libraries curl threads)
  (modules
   opar
   ocurl_test_threads
+  test_copypostfields
   test_ws))
 
 (executables
@@ -46,3 +48,7 @@
 (rule
  (alias runtest)
  (action (run ./test_memory_leaks.exe)))
+
+(rule
+ (alias runtest)
+ (action (run ./test_copypostfields.exe)))

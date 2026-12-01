@@ -4,6 +4,9 @@
   (@nojb, #132)
 + Add support for CURLOPT_PATH_AS_IS.
   (@Khady, #130)
+* Fix a buffer over-read after a failed [set_copypostfields]: the previous post
+  data stayed in use, and a larger [set_postfieldsize] read past its end.
+  (@lukepalmer, #137)
 
 ## 0.10.1 - 25 Oct 2026
 
