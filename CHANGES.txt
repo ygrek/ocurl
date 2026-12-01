@@ -4,6 +4,9 @@
   (@nojb, #132)
 + Add support for CURLOPT_PATH_AS_IS.
   (@Khady, #130)
+* Fix segfaults when a multi handle is used after [Multi.cleanup]. These calls
+  now raise [Multi.Error].
+  (@lukepalmer, #136)
 
 ## 0.10.1 - 25 Oct 2026
 
