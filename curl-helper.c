@@ -1810,6 +1810,9 @@ value caml_curl_easy_reset(value conn)
     curl_easy_reset(connection->handle);
     curl_easy_setopt(connection->handle, CURLOPT_PRIVATE, connection);
     resetOcamlValues(connection);
+    /* the reset handle has no error buffer, and the string ref is gone */
+    free_if(connection->curl_ERRORBUFFER);
+    connection->curl_ERRORBUFFER = NULL;
 
     CAMLreturn(Val_unit);
 }

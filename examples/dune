@@ -5,6 +5,7 @@
   ossl
   test_cb_exn
   test_memory_leaks
+  test_reset
   test_get_private
   test_sockopt
   test_enum)
@@ -15,6 +16,7 @@
   ossl
   test_cb_exn
   test_memory_leaks
+  test_reset
   test_sockopt
   test_get_private
   test_enum))
@@ -50,6 +52,10 @@
 (rule
  (alias runtest)
  (action (run ./test_memory_leaks.exe)))
+
+(rule
+ (alias runtest)
+ (action (run ./test_reset.exe)))
 
 (rule
  (alias runtest)
