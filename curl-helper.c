@@ -95,6 +95,7 @@ typedef enum OcamlValues
     Ocaml_IOCTLFUNCTION,
     Ocaml_SEEKFUNCTION,
     Ocaml_OPENSOCKETFUNCTION,
+    Ocaml_SOCKOPTFUNCTION,
     Ocaml_SSH_KEYFUNCTION,
 
     Ocaml_ERRORBUFFER,
@@ -1436,6 +1437,50 @@ cleanup:
     return sock;
 }
 
+static int cb_SOCKOPTFUNCTION(void *data,
+                              curl_socket_t curlfd,
+                              curlsocktype purpose)
+{
+    caml_acquire_runtime_system();
+
+    CAMLparam0();
+    CAMLlocal3(v_sock, v_sock_purpose, v_result);
+    Connection *conn = (Connection *)data;
+    /* an unknown purpose, an exception and an unknown result all fail the connection */
+    int result = CURL_SOCKOPT_ERROR;
+
+    switch (purpose) {
+        case CURLSOCKTYPE_IPCXN:
+            v_sock_purpose = Val_int(0);
+            break;
+        case CURLSOCKTYPE_ACCEPT:
+            v_sock_purpose = Val_int(1);
+            break;
+        default:
+            goto cleanup;
+    }
+
+    v_sock = Val_socket(curlfd);
+
+    v_result = caml_callback2_exn(Field(conn->ocamlValues, Ocaml_SOCKOPTFUNCTION),
+                                  v_sock, v_sock_purpose);
+
+    if (!Is_exception_result(v_result))
+    {
+        switch (Int_val(v_result)) {
+            case 0: result = CURL_SOCKOPT_OK; break;
+            case 1: result = CURL_SOCKOPT_ERROR; break;
+            case 2: result = CURL_SOCKOPT_ALREADY_CONNECTED; break;
+        }
+    }
+
+cleanup:
+    CAMLdrop;
+
+    caml_release_runtime_system();
+    return result;
+}
+
 static int cb_SSH_KEYFUNCTION(CURL *easy,
                               const struct curl_khkey *knownkey,
                               const struct curl_khkey *foundkey,
@@ -1765,6 +1810,9 @@ value caml_curl_easy_reset(value conn)
     curl_easy_reset(connection->handle);
     curl_easy_setopt(connection->handle, CURLOPT_PRIVATE, connection);
     resetOcamlValues(connection);
+    /* the reset handle has no error buffer, and the string ref is gone */
+    free_if(connection->curl_ERRORBUFFER);
+    connection->curl_ERRORBUFFER = NULL;
 
     CAMLreturn(Val_unit);
 }
@@ -1816,6 +1864,7 @@ SETOPT_FUNCTION( IOCTL)
 
 SETOPT_FUNCTION( OPENSOCKET)
 SETOPT_FUNCTION2( OPENSOCKET)
+SETOPT_FUNCTION( SOCKOPT)
 
 static void handle_slist(Connection *conn, struct curl_slist** slist, CURLoption curl_option, value option)
 {
@@ -4024,6 +4073,7 @@ HAVE(NOPROXY),
 #else
   HAVENOT(PATH_AS_IS),
 #endif
+  HAVE(SOCKOPTFUNCTION),
 };
 
 value caml_curl_easy_setopt(value conn, value option)
@@ -4378,8 +4428,12 @@ value caml_curl_easy_getinfo(value conn, value option)
 #endif
 
     case 21: /* CURLINFO_PRIVATE */
-        resultType = OCamlValue;
         curlResult = CURLE_OK;
+        if (Field(connection->ocamlValues, Ocaml_PRIVATE) == Val_unit) {
+            resultType = StringValue; /* not set, strValue is NULL: return "" */
+            break;
+        }
+        resultType = OCamlValue;
         result = caml_alloc(1, StringValue);
         Store_field(result, 0, Field(connection->ocamlValues, Ocaml_PRIVATE));
         break;
