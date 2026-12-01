@@ -785,8 +785,14 @@ val set_proxyuserpwd : t -> string -> unit
 val set_range : t -> string -> unit
 val set_errorbuffer : t -> string ref -> unit
 val set_timeout : t -> int -> unit
+
+(** @raise Invalid_argument if the string is shorter than the size set with
+    [set_postfieldsize] *)
 val set_postfields : t -> string -> unit
+
+(** Drops the post data if it is shorter than the size *)
 val set_postfieldsize : t -> int -> unit
+
 val set_referer : t -> string -> unit
 val set_useragent : t -> string -> unit
 val set_ftpport : t -> string -> unit
@@ -862,7 +868,10 @@ val set_resumefromlarge : t -> int64 -> unit
 val set_maxfilesizelarge : t -> int64 -> unit
 val set_netrcfile : t -> string -> unit
 val set_ftpssl : t -> curlFTPSSL -> unit
+
+(** Drops the post data if it is shorter than the size *)
 val set_postfieldsizelarge : t -> int64 -> unit
+
 val set_tcpnodelay : t -> bool -> unit
 val set_tcpfastopen : t -> bool -> unit
 val set_ftpsslauth : t -> curlFTPSSLAuth -> unit
@@ -891,7 +900,11 @@ val set_newfileperms : t -> int -> unit
 val set_newdirectoryperms : t -> int -> unit
 val set_post301 : t -> bool -> unit
 val set_sshhostpublickeymd5 : t -> string -> unit
+
+(** @raise Invalid_argument if the string is shorter than the size set with
+    [set_postfieldsize] *)
 val set_copypostfields : t -> string -> unit
+
 val set_proxytransfermode : t -> bool -> unit
 val set_seekfunction : t -> (int64 -> curlSeek -> curlSeekResult) -> unit
 val set_autoreferer : t -> bool -> unit

@@ -18,6 +18,10 @@
 * Fix [get_private] on a handle without a private value: it returned an
   invalid string. It now returns "".
   (@lukepalmer, #135)
+* Fix buffer over-reads when [set_postfieldsize] is larger than the post data.
+  [set_postfields] and [set_copypostfields] now raise [Invalid_argument] on a
+  string shorter than the size, and a larger size drops the post data.
+  (@lukepalmer, #137)
 
 ## 0.10.1 - 25 Oct 2026
 

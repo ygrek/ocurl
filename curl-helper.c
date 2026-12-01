@@ -116,6 +116,8 @@ struct Connection
 
     char *curl_ERRORBUFFER;
     char *curl_POSTFIELDS;
+    curl_off_t postfieldsize; /* last POSTFIELDSIZE(_LARGE), -1 if unset */
+    curl_off_t postfieldslen; /* length of the post data, -1 if none */
     struct curl_slist *curl_HTTPHEADER;
     struct curl_slist *httpPostBuffers;
     struct curl_httppost *httpPostFirst;
@@ -752,6 +754,8 @@ static Connection* allocConnection(CURL* h)
 
     connection->curl_ERRORBUFFER = NULL;
     connection->curl_POSTFIELDS = NULL;
+    connection->postfieldsize = -1;
+    connection->postfieldslen = -1;
     connection->curl_HTTPHEADER = NULL;
     connection->httpPostBuffers = NULL;
     connection->httpPostFirst = NULL;
@@ -1813,6 +1817,10 @@ value caml_curl_easy_reset(value conn)
     /* the reset handle has no error buffer, and the string ref is gone */
     free_if(connection->curl_ERRORBUFFER);
     connection->curl_ERRORBUFFER = NULL;
+    free_if(connection->curl_POSTFIELDS);
+    connection->curl_POSTFIELDS = NULL;
+    connection->postfieldsize = -1;
+    connection->postfieldslen = -1;
 
     CAMLreturn(Val_unit);
 }
@@ -2237,27 +2245,64 @@ static void handle_ERRORBUFFER(Connection *conn, value option)
 
 SETOPT_LONG( TIMEOUT)
 
+/* libcurl reads POSTFIELDSIZE bytes of post data. Check that the post data
+   has that many, and drop it if it does not. */
+static void check_postfields_length(Connection *conn, value option, const char *name)
+{
+    if (conn->postfieldsize > (curl_off_t)caml_string_length(option))
+        caml_invalid_argument(name);
+}
+
+static void update_postfieldsize(Connection *conn, curl_off_t size)
+{
+    conn->postfieldsize = size;
+
+    if (conn->postfieldslen >= 0 && size > conn->postfieldslen)
+    {
+        curl_easy_setopt(conn->handle, CURLOPT_POSTFIELDS, NULL);
+        free_if(conn->curl_POSTFIELDS);
+        conn->curl_POSTFIELDS = NULL;
+        conn->postfieldslen = -1;
+    }
+}
+
 static void handle_POSTFIELDS(Connection *conn, value option)
 {
     CAMLparam1(option);
     CURLcode result = CURLE_OK;
+    char *postfields;
 
-    if (conn->curl_POSTFIELDS != NULL)
-        free(conn->curl_POSTFIELDS);
+    check_postfields_length(conn, option, "CURLOPT_POSTFIELDS: string shorter than POSTFIELDSIZE");
 
-    conn->curl_POSTFIELDS = strdup_ml(option);
-
-    result = curl_easy_setopt(conn->handle,
-                              CURLOPT_POSTFIELDS,
-                              conn->curl_POSTFIELDS);
+    postfields = strdup_ml(option);
+    result = curl_easy_setopt(conn->handle, CURLOPT_POSTFIELDS, postfields);
 
     if (result != CURLE_OK)
+    {
+        free(postfields);
         raiseError(conn, result);
+    }
+
+    free_if(conn->curl_POSTFIELDS);
+    conn->curl_POSTFIELDS = postfields;
+    conn->postfieldslen = caml_string_length(option);
 
     CAMLreturn0;
 }
 
-SETOPT_LONG( POSTFIELDSIZE)
+static void handle_POSTFIELDSIZE(Connection *conn, value option)
+{
+    CAMLparam1(option);
+    CURLcode result = curl_easy_setopt(conn->handle, CURLOPT_POSTFIELDSIZE, Long_val(option));
+
+    if (result != CURLE_OK)
+        raiseError(conn, result);
+
+    update_postfieldsize(conn, Long_val(option));
+
+    CAMLreturn0;
+}
+
 SETOPT_STRING( REFERER)
 SETOPT_STRING( USERAGENT)
 SETOPT_STRING( FTPPORT)
@@ -3078,7 +3123,18 @@ static void handle_FTP_SSL(Connection *conn, value option)
 #endif
 
 #if HAVE_DECL_CURLOPT_POSTFIELDSIZE_LARGE
-SETOPT_INT64( POSTFIELDSIZE_LARGE)
+static void handle_POSTFIELDSIZE_LARGE(Connection *conn, value option)
+{
+    CAMLparam1(option);
+    CURLcode result = curl_easy_setopt(conn->handle, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)Int64_val(option));
+
+    if (result != CURLE_OK)
+        raiseError(conn, result);
+
+    update_postfieldsize(conn, Int64_val(option));
+
+    CAMLreturn0;
+}
 #endif
 
 #if HAVE_DECL_CURLOPT_TCP_NODELAY
@@ -3351,7 +3407,26 @@ SETOPT_STRING( SSH_HOST_PUBLIC_KEY_MD5)
 #endif
 
 #if HAVE_DECL_CURLOPT_COPYPOSTFIELDS
-SETOPT_STRING( COPYPOSTFIELDS)
+static void handle_COPYPOSTFIELDS(Connection *conn, value option)
+{
+    CAMLparam1(option);
+    CURLcode result = CURLE_OK;
+
+    check_postfields_length(conn, option, "CURLOPT_COPYPOSTFIELDS: string shorter than POSTFIELDSIZE");
+
+    result = curl_easy_setopt(conn->handle, CURLOPT_COPYPOSTFIELDS, String_val(option));
+
+    if (result != CURLE_OK)
+        raiseError(conn, result);
+
+    /* libcurl made its own copy, of POSTFIELDSIZE bytes if set */
+    free_if(conn->curl_POSTFIELDS);
+    conn->curl_POSTFIELDS = NULL;
+    conn->postfieldslen =
+        conn->postfieldsize >= 0 ? conn->postfieldsize : (curl_off_t)strlen(String_val(option));
+
+    CAMLreturn0;
+}
 #endif
 
 #if HAVE_DECL_CURLOPT_PROXY_TRANSFER_MODE
