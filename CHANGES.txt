@@ -4,6 +4,9 @@
   (@nojb, #132)
 + Add support for CURLOPT_PATH_AS_IS.
   (@Khady, #130)
+* Fix a use-after-free in [Multi.remove_finished] when the caller had dropped
+  the handle.
+  (@lukepalmer, #134)
 * Fix a segfault when a transfer fails after [reset] on a handle with an
   error buffer.
   (@lukepalmer #133)

@@ -5088,9 +5088,10 @@ value caml_curlm_remove_finished(value v_multi)
     {
         Store_field(Field(conn->ocamlValues, Ocaml_ERRORBUFFER), 0, caml_copy_string(conn->curl_ERRORBUFFER));
     }
-    conn->refcount--;
-    /* NB: same handle, but different block */
+    /* NB: same handle, but different block. Allocate before dropping the multi's
+       reference: the allocation can finalize another block of this handle. */
     v_easy = caml_curl_alloc(conn);
+    conn->refcount--;
     v_tuple = caml_alloc_tuple(2);
     Store_field(v_tuple,0,v_easy);
     Store_field(v_tuple,1,Val_int(result)); /* CURLcode */
