@@ -4,6 +4,9 @@
   (@nojb, #132)
 + Add support for CURLOPT_PATH_AS_IS.
   (@Khady, #130)
+* Fix a segfault when a transfer fails after [reset] on a handle with an
+  error buffer.
+  (@lukepalmer #133)
 
 ## 0.10.1 - 25 Oct 2026
 
