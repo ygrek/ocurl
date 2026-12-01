@@ -5,6 +5,7 @@
   ossl
   test_cb_exn
   test_memory_leaks
+  test_get_private
   test_sockopt
   test_enum)
  (libraries curl unix)
@@ -15,6 +16,7 @@
   test_cb_exn
   test_memory_leaks
   test_sockopt
+  test_get_private
   test_enum))
 
 (executables
@@ -52,3 +54,7 @@
 (rule
  (alias runtest)
  (action (run ./test_sockopt.exe)))
+
+(rule
+ (alias runtest)
+ (action (run ./test_get_private.exe)))
