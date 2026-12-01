@@ -6,6 +6,7 @@
   test_cb_exn
   test_memory_leaks
   test_multi_cleanup
+  test_get_private
   test_enum)
  (libraries curl unix)
  (modules
@@ -15,6 +16,7 @@
   test_cb_exn
   test_memory_leaks
   test_multi_cleanup
+  test_get_private
   test_enum))
 
 (executables
@@ -52,3 +54,4 @@
 (rule
  (alias runtest)
  (action (run ./test_multi_cleanup.exe)))
+ (action (run ./test_get_private.exe)))

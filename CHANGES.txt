@@ -7,6 +7,9 @@
 * Fix segfaults when a multi handle is used after [Multi.cleanup]. These calls
   now raise [Multi.Error].
   (@lukepalmer, #136)
+* Fix [get_private] on a handle without a private value: it returned an
+  invalid string. It now returns "".
+  (@lukepalmer, #135)
 
 ## 0.10.1 - 25 Oct 2026
 
