@@ -4378,8 +4378,12 @@ value caml_curl_easy_getinfo(value conn, value option)
 #endif
 
     case 21: /* CURLINFO_PRIVATE */
-        resultType = OCamlValue;
         curlResult = CURLE_OK;
+        if (Field(connection->ocamlValues, Ocaml_PRIVATE) == Val_unit) {
+            resultType = StringValue; /* not set, strValue is NULL: return "" */
+            break;
+        }
+        resultType = OCamlValue;
         result = caml_alloc(1, StringValue);
         Store_field(result, 0, Field(connection->ocamlValues, Ocaml_PRIVATE));
         break;
