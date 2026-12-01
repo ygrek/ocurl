@@ -7,6 +7,14 @@
 * Fix segfaults when a multi handle is used after [Multi.cleanup]. These calls
   now raise [Multi.Error].
   (@lukepalmer, #136)
+* Fix a use-after-free in [Multi.remove_finished] when the caller had dropped
+  the handle.
+  (@lukepalmer, #134)
+* Fix a segfault when a transfer fails after [reset] on a handle with an
+  error buffer.
+  (@lukepalmer #133)
++ Add support for CURLOPT_SOCKOPTFUNCTION.
+  (@lukepalmer, #131)
 * Fix [get_private] on a handle without a private value: it returned an
   invalid string. It now returns "".
   (@lukepalmer, #135)
