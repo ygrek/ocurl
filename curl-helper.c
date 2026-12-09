@@ -3601,6 +3601,10 @@ SETOPT_LONG( BUFFERSIZE)
   SETOPT_BOOL( PATH_AS_IS)
 #endif
 
+#if HAVE_DECL_CURLOPT_SSL_EC_CURVES
+  SETOPT_STRING( SSL_EC_CURVES)
+#endif
+
 /* Windows headers define these symbols and there is no (sane) way to
  * prevent macro expansion */
 
@@ -4074,6 +4078,11 @@ HAVE(NOPROXY),
   HAVENOT(PATH_AS_IS),
 #endif
   HAVE(SOCKOPTFUNCTION),
+#if HAVE_DECL_CURLOPT_SSL_EC_CURVES
+  HAVE(SSL_EC_CURVES),
+#else
+  HAVENOT(SSL_EC_CURVES),
+#endif
 };
 
 value caml_curl_easy_setopt(value conn, value option)

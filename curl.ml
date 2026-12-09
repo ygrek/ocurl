@@ -547,6 +547,7 @@ type curlOption =
   | CURLOPT_UNIX_SOCKET_PATH of string
   | CURLOPT_PATH_AS_IS of bool
   | CURLOPT_SOCKOPTFUNCTION of (Unix.file_descr -> curlSockType -> curlSockOptResult)
+  | CURLOPT_SSL_EC_CURVES of string
 
 type initOption =
   | CURLINIT_GLOBALALL
@@ -1211,6 +1212,9 @@ let set_unix_socket_path conn unix_socket_path =
 let set_path_as_is conn flag =
   setopt conn (CURLOPT_PATH_AS_IS flag)
 
+let set_ssl_ec_curves conn curves =
+  setopt conn (CURLOPT_SSL_EC_CURVES curves)
+
 let get_effectiveurl conn =
   match (getinfo conn CURLINFO_EFFECTIVE_URL) with
   | CURLINFO_String s -> s
@@ -1576,6 +1580,7 @@ class handle =
     method set_noproxy s = set_noproxy conn s
     method set_unix_socket_path unix_socket_path = set_unix_socket_path conn unix_socket_path
     method set_path_as_is flag = set_path_as_is conn flag
+    method set_ssl_ec_curves curves = set_ssl_ec_curves conn curves
 
     method get_effectiveurl = get_effectiveurl conn
     method get_redirecturl = get_redirecturl conn

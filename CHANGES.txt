@@ -1,5 +1,7 @@
 ## unreleased
 
++ Add support for CURLOPT_SSL_EC_CURVES.
+  (@lukepalmer, #139)
 + Require OCaml >= 4.14.
   (@nojb, #132)
 + Add support for CURLOPT_PATH_AS_IS.

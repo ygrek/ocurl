@@ -559,6 +559,7 @@ type curlOption =
   | CURLOPT_UNIX_SOCKET_PATH of string (* @since libcurl 7.40.0 *)
   | CURLOPT_PATH_AS_IS of bool (* @since libcurl 7.42.0 *)
   | CURLOPT_SOCKOPTFUNCTION of (Unix.file_descr -> curlSockType -> curlSockOptResult)
+  | CURLOPT_SSL_EC_CURVES of string (* @since libcurl 7.73.0 *)
 
 type initOption =
   | CURLINIT_GLOBALALL
@@ -952,6 +953,11 @@ val set_unix_socket_path : t -> string -> unit
     @since libcurl 7.42.0 *)
 val set_path_as_is : t -> bool -> unit
 
+(** [set_ssl_ec_curves t curves] sets the colon-delimited list of key
+    exchange curves for TLS, e.g. ["X25519:P-521"].
+    @since libcurl 7.73.0 *)
+val set_ssl_ec_curves : t -> string -> unit
+
 (** {2 Get transfer properties} *)
 
 val get_effectiveurl : t -> string
@@ -1172,6 +1178,7 @@ class handle :
     method set_noproxy : string -> unit
     method set_unix_socket_path : string -> unit
     method set_path_as_is : bool -> unit
+    method set_ssl_ec_curves : string -> unit
 
     method get_effectiveurl : string
     method get_redirecturl : string
