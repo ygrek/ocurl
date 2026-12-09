@@ -114,6 +114,8 @@ struct Connection
 
     size_t refcount; /* number of references to this structure */
 
+    struct ml_multi_handle *multi; /* multi holding a reference, or NULL */
+
     char *curl_ERRORBUFFER;
     char *curl_POSTFIELDS;
     curl_off_t postfieldsize; /* last POSTFIELDSIZE(_LARGE), -1 if unset */
@@ -751,6 +753,7 @@ static Connection* allocConnection(CURL* h)
     curl_easy_setopt(h, CURLOPT_PRIVATE, connection);
 
     connection->refcount = 0;
+    connection->multi = NULL;
 
     connection->curl_ERRORBUFFER = NULL;
     connection->curl_POSTFIELDS = NULL;
@@ -5179,6 +5182,7 @@ value caml_curlm_remove_finished(value v_multi)
     {
         Store_field(Field(conn->ocamlValues, Ocaml_ERRORBUFFER), 0, caml_copy_string(conn->curl_ERRORBUFFER));
     }
+    conn->multi = NULL;
     /* NB: same handle, but different block. Allocate before dropping the multi's
        reference: the allocation can finalize another block of this handle. */
     v_easy = caml_curl_alloc(conn);
@@ -5334,6 +5338,7 @@ value caml_curl_multi_add_handle(value v_multi, value v_easy)
   CURLMcode rc = CURLM_OK;
   CURLM* multi = CURLM_val(v_multi);
   Connection* conn = Connection_val(v_easy);
+  ml_multi_handle* previous_multi = NULL;
 
   if (Field(Multi_val(v_multi)->values, curlmopt_closesocket_function) != Val_unit)
   {
@@ -5348,15 +5353,19 @@ value caml_curl_multi_add_handle(value v_multi, value v_easy)
 
   /* prevent collection of OCaml value while the easy handle is used
    and may invoke callbacks registered on OCaml side */
+  previous_multi = conn->multi;
   conn->refcount++;
+  conn->multi = Multi_val(v_multi);
 
   /* may invoke callbacks so need to be consistent with locks */
   caml_release_runtime_system();
   rc = curl_multi_add_handle(multi, conn->handle);
   if (CURLM_OK != rc)
   {
-    conn->refcount--; /* not added, revert */
     caml_acquire_runtime_system();
+    /* not added, revert */
+    conn->multi = previous_multi;
+    conn->refcount--;
     check_mcode("curl_multi_add_handle",rc);
   }
   caml_acquire_runtime_system();
@@ -5374,8 +5383,15 @@ value caml_curl_multi_remove_handle(value v_multi, value v_easy)
   /* may invoke callbacks so need to be consistent with locks */
   caml_release_runtime_system();
   rc = curl_multi_remove_handle(multi, conn->handle);
-  conn->refcount--;
   caml_acquire_runtime_system();
+  /* Only the multi that holds the handle drops its reference. libcurl also
+     returns CURLM_OK for a handle that is in no multi, e.g. one already removed
+     or returned by remove_finished. */
+  if (CURLM_OK == rc && conn->multi == Multi_val(v_multi))
+  {
+    conn->multi = NULL;
+    conn->refcount--;
+  }
   check_mcode("curl_multi_remove_handle",rc);
 
   CAMLreturn(Val_unit);

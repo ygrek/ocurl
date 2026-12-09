@@ -6,6 +6,7 @@
   test_cb_exn
   test_memory_leaks
   test_multi_cleanup
+  test_multi_remove
   test_reset
   test_get_private
   test_sockopt
@@ -18,6 +19,7 @@
   test_cb_exn
   test_memory_leaks
   test_multi_cleanup
+  test_multi_remove
   test_reset
   test_sockopt
   test_get_private
@@ -60,6 +62,10 @@
 (rule
  (alias runtest)
  (action (run ./test_multi_cleanup.exe)))
+
+(rule
+ (alias runtest)
+ (action (run ./test_multi_remove.exe)))
 
 (rule
  (alias runtest)
