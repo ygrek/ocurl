@@ -27,11 +27,13 @@
  (names
   opar
   ocurl_test_threads
+  test_postfields
   test_ws)
  (libraries curl threads)
  (modules
   opar
   ocurl_test_threads
+  test_postfields
   test_ws))
 
 (executables
@@ -70,3 +72,7 @@
 (rule
  (alias runtest)
  (action (run ./test_get_private.exe)))
+
+(rule
+ (alias runtest)
+ (action (run ./test_postfields.exe)))
