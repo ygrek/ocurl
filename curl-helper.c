@@ -4236,6 +4236,13 @@ value caml_curl_easy_cleanup(value conn)
 
     removeConnection(connection, 0);
 
+    /* curl_easy_cleanup removed the handle from its multi */
+    if (connection->multi != NULL)
+    {
+        connection->multi = NULL;
+        connection->refcount--;
+    }
+
     CAMLreturn(Val_unit);
 }
 
