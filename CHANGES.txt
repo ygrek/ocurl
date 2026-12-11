@@ -24,6 +24,12 @@
   [set_postfields] and [set_copypostfields] now raise [Invalid_argument] on a
   string shorter than the size, and a larger size drops the post data.
   (@lukepalmer, #137)
+* Fix use-after-free and leaks when [Multi.remove] is called on a handle that
+  the multi does not hold: one already removed or returned by
+  [remove_finished], or one in another multi. Only a successful remove from
+  the multi that holds the handle, or [cleanup] of the handle, drops its
+  reference.
+  (@lukepalmer, #140)
 
 ## 0.10.1 - 25 Oct 2026
 
