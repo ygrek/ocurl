@@ -5121,6 +5121,14 @@ value caml_curl_multi_init(value unit)
   CAMLreturn(v);
 }
 
+/* Connections the handle opens from now on must not call the multi's close-socket
+   function: the multi may be freed by then. */
+static void curlm_clear_closesocket(CURL* easy_handle)
+{
+  curl_easy_setopt(easy_handle, CURLOPT_CLOSESOCKETFUNCTION, NULL);
+  curl_easy_setopt(easy_handle, CURLOPT_CLOSESOCKETDATA, NULL);
+}
+
 value caml_curl_multi_cleanup(value handle)
 {
   CAMLparam1(handle);
@@ -5128,6 +5136,20 @@ value caml_curl_multi_cleanup(value handle)
 
   if (NULL == h)
     CAMLreturn(Val_unit);
+
+#if HAVE_DECL_CURL_MULTI_GET_HANDLES
+  /* Handles still in the multi leave it here. libcurl before 8.4.0 lacks
+     curl_multi_get_handles, and a libcurl bug in 8.4.0 to 8.13.x leaves out finished
+     handles, which keep the function. Prefer a newer libcurl; otherwise callers can
+     remove handles before Multi.cleanup. */
+  CURL** easy_handles = curl_multi_get_handles(h->handle);
+  if (NULL != easy_handles)
+  {
+    for (int i = 0; easy_handles[i] != NULL; i++)
+      curlm_clear_closesocket(easy_handles[i]);
+    curl_free(easy_handles);
+  }
+#endif
 
   caml_release_runtime_system();
   CURLMcode rc = curl_multi_cleanup(h->handle);
@@ -5159,6 +5181,8 @@ static CURL* curlm_remove_finished(CURLM* multi_handle, CURLcode* result)
       {
         /*caml_failwith("curlm_remove_finished");*/
       }
+      else
+        curlm_clear_closesocket(easy_handle);
       return easy_handle;
     }
   }
@@ -5348,17 +5372,6 @@ value caml_curl_multi_add_handle(value v_multi, value v_easy)
   Connection* conn = Connection_val(v_easy);
   ml_multi_handle* previous_multi = NULL;
 
-  if (Field(Multi_val(v_multi)->values, curlmopt_closesocket_function) != Val_unit)
-  {
-    CURLcode result = CURLE_OK;
-    result = curl_easy_setopt(conn->handle, CURLOPT_CLOSESOCKETDATA, Multi_val(v_multi));
-    if (result != CURLE_OK)
-      raiseError(conn, result);
-    result = curl_easy_setopt(conn->handle, CURLOPT_CLOSESOCKETFUNCTION, curlm_closesocket_cb);
-    if (result != CURLE_OK)
-      raiseError(conn, result);
-  }
-
   /* prevent collection of OCaml value while the easy handle is used
    and may invoke callbacks registered on OCaml side */
   previous_multi = conn->multi;
@@ -5378,6 +5391,15 @@ value caml_curl_multi_add_handle(value v_multi, value v_easy)
   }
   caml_acquire_runtime_system();
 
+  /* only once added, so a failed add leaves the handle unchanged; these cannot fail */
+  if (Field(Multi_val(v_multi)->values, curlmopt_closesocket_function) != Val_unit)
+  {
+    curl_easy_setopt(conn->handle, CURLOPT_CLOSESOCKETDATA, Multi_val(v_multi));
+    curl_easy_setopt(conn->handle, CURLOPT_CLOSESOCKETFUNCTION, curlm_closesocket_cb);
+  }
+  else
+    curlm_clear_closesocket(conn->handle);
+
   CAMLreturn(Val_unit);
 }
 
@@ -5391,6 +5413,8 @@ value caml_curl_multi_remove_handle(value v_multi, value v_easy)
   /* may invoke callbacks so need to be consistent with locks */
   caml_release_runtime_system();
   rc = curl_multi_remove_handle(multi, conn->handle);
+  if (CURLM_OK == rc)
+    curlm_clear_closesocket(conn->handle);
   caml_acquire_runtime_system();
   /* Only the multi that holds the handle drops its reference. libcurl also
      returns CURLM_OK for a handle that is in no multi, e.g. one already removed

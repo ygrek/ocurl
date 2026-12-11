@@ -6,6 +6,7 @@
   test_cb_exn
   test_errorbuffer
   test_memory_leaks
+  test_closesocket
   test_multi_cleanup
   test_multi_remove
   test_reset
@@ -20,6 +21,7 @@
   test_cb_exn
   test_errorbuffer
   test_memory_leaks
+  test_closesocket
   test_multi_cleanup
   test_multi_remove
   test_reset
@@ -64,6 +66,10 @@
 (rule
  (alias runtest)
  (action (run ./test_memory_leaks.exe)))
+
+(rule
+ (alias runtest)
+ (action (run ./test_closesocket.exe)))
 
 (rule
  (alias runtest)

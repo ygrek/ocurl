@@ -1302,7 +1302,11 @@ module Multi : sig
   val remove_finished : mt -> (t * curlCode) option
 
   (** destroy multi handle (all transfers are stopped, but individual {!type: Curl.t} handles can be reused).
-      Calling [cleanup] again does nothing; any other function on the handle raises [Error]. *)
+      Calling [cleanup] again does nothing; any other function on the handle raises [Error].
+      With libcurl before 8.4.0, or for finished handles with 8.4.0 to 8.13.x (a libcurl
+      bug), handles still in the multi keep its closesocket function, and connections they
+      open later call it after the multi is freed. Prefer a newer libcurl; otherwise remove
+      the handles before [cleanup]. *)
   val cleanup : mt -> unit
 
   (** events that should be reported for the socket *)
@@ -1335,7 +1339,8 @@ module Multi : sig
       The underlying callback is a property of the easy handle, but cannot be stored there
       in these bindings because libcurl's use of this callback may occur outside the
       lifetime of the easy handle. This means that all easy handles added to a multi
-      handle must use the same closesocket function. *)
+      handle must use the same closesocket function. Connections a handle opens after
+      leaving the multi do not use it (but see {!cleanup}). *)
   val set_closesocket_function : mt -> (Unix.file_descr -> unit) -> unit
 
   (** perform pending data transfers (if any) on all handles currently in multi stack
