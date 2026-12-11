@@ -4,6 +4,7 @@
   ominimal
   ossl
   test_cb_exn
+  test_errorbuffer
   test_memory_leaks
   test_multi_cleanup
   test_multi_remove
@@ -17,6 +18,7 @@
   ominimal
   ossl
   test_cb_exn
+  test_errorbuffer
   test_memory_leaks
   test_multi_cleanup
   test_multi_remove
@@ -54,6 +56,10 @@
  (alias runtest)
  (action (run ./test_cb_exn.exe))
  (enabled_if (<> %{env:OCAMLCI=false} true)))
+
+(rule
+ (alias runtest)
+ (action (run ./test_errorbuffer.exe)))
 
 (rule
  (alias runtest)

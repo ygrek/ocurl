@@ -2234,7 +2234,8 @@ static void handle_ERRORBUFFER(Connection *conn, value option)
     if (conn->curl_ERRORBUFFER != NULL)
         free(conn->curl_ERRORBUFFER);
 
-    conn->curl_ERRORBUFFER = (char*)malloc(sizeof(char) * CURL_ERROR_SIZE);
+    /* Start empty: libcurl clears the buffer only when a transfer starts. */
+    conn->curl_ERRORBUFFER = (char*)calloc(CURL_ERROR_SIZE, sizeof(char));
 
     result = curl_easy_setopt(conn->handle,
                               CURLOPT_ERRORBUFFER,
