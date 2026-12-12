@@ -30,6 +30,11 @@
   the multi that holds the handle, or [cleanup] of the handle, drops its
   reference.
   (@lukepalmer, #140)
+* Fix uninitialised memory in the string of [set_errorbuffer]. libcurl clears
+  the buffer only when a transfer starts, so an error before the first
+  transfer, or a buffer set after [Multi.add], copied whatever the new buffer
+  held. The buffer now starts empty.
+  (@lukepalmer, #141)
 
 ## 0.10.1 - 25 Oct 2026
 
