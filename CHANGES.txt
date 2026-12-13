@@ -35,6 +35,11 @@
   transfer, or a buffer set after [Multi.add], copied whatever the new buffer
   held. The buffer now starts empty.
   (@lukepalmer, #141)
+* Fix connections that a handle opened after leaving a multi calling the
+  multi's close-socket function, which read freed memory after
+  [Multi.cleanup]. A failed [Multi.add] no longer replaces the function of the
+  multi the handle is in.
+  (@lukepalmer, #142)
 
 ## 0.10.1 - 25 Oct 2026
 

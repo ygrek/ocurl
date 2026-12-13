@@ -347,6 +347,7 @@ let curl_h_declarations = [
   "CURL_VERSION_TLSAUTH_SRP";
 
   "curl_multi_poll";
+  "curl_multi_get_handles";
   "curl_global_sslset";
 
   "curl_ws_meta";
