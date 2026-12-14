@@ -9,6 +9,7 @@
   test_closesocket
   test_multi_cleanup
   test_multi_remove
+  test_remove_finished
   test_reset
   test_get_private
   test_sockopt
@@ -24,6 +25,7 @@
   test_closesocket
   test_multi_cleanup
   test_multi_remove
+  test_remove_finished
   test_reset
   test_sockopt
   test_get_private
@@ -78,6 +80,10 @@
 (rule
  (alias runtest)
  (action (run ./test_multi_remove.exe)))
+
+(rule
+ (alias runtest)
+ (action (run ./test_remove_finished.exe)))
 
 (rule
  (alias runtest)

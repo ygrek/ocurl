@@ -5165,7 +5165,7 @@ value caml_curl_multi_cleanup(value handle)
   CAMLreturn(Val_unit);
 }
 
-static CURL* curlm_remove_finished(CURLM* multi_handle, CURLcode* result)
+static CURL* curlm_remove_finished(CURLM* multi_handle, CURLcode* result, CURLMcode* rc)
 {
   int msgs_in_queue = 0;
 
@@ -5177,11 +5177,8 @@ static CURL* curlm_remove_finished(CURLM* multi_handle, CURLcode* result)
     {
       CURL* easy_handle = msg->easy_handle;
       if (result) *result = msg->data.result;
-      if (CURLM_OK != curl_multi_remove_handle(multi_handle, easy_handle))
-      {
-        /*caml_failwith("curlm_remove_finished");*/
-      }
-      else
+      *rc = curl_multi_remove_handle(multi_handle, easy_handle);
+      if (CURLM_OK == *rc)
         curlm_clear_closesocket(easy_handle);
       return easy_handle;
     }
@@ -5195,13 +5192,17 @@ value caml_curlm_remove_finished(value v_multi)
   CURL* handle;
   CURLM* multi_handle;
   CURLcode result;
+  CURLMcode rc = CURLM_OK;
   Connection* conn = NULL;
 
   multi_handle = CURLM_val(v_multi);
 
   caml_release_runtime_system();
-  handle = curlm_remove_finished(multi_handle,&result);
+  handle = curlm_remove_finished(multi_handle,&result,&rc);
   caml_acquire_runtime_system();
+
+  /* the handle stays in the multi, which keeps its reference */
+  check_mcode("curl_multi_remove_handle",rc);
 
   if (NULL == handle)
   {
