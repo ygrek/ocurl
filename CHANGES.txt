@@ -40,6 +40,11 @@
   [Multi.cleanup]. A failed [Multi.add] no longer replaces the function of the
   multi the handle is in.
   (@lukepalmer, #142)
+* Fix [Multi.remove_finished] returning a handle that libcurl refused to
+  remove, e.g. when called from a callback with libcurl 8.22.0+, and dropping
+  the multi's reference to it while it stayed in the multi. It now raises
+  [Multi.CError].
+  (@lukepalmer, #143)
 
 ## 0.10.1 - 25 Oct 2026
 

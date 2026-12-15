@@ -1298,7 +1298,11 @@ module Multi : sig
       @return whether [perform] should be called *)
   val poll : ?timeout_ms:int -> ?extra_fds:waitfd list -> mt -> bool
 
-  (** remove finished handle from the multi stack if any. The returned handle may be reused *)
+  (** remove finished handle from the multi stack if any. The returned handle may be reused.
+      @raise CError if libcurl refuses to remove the handle, e.g. when called from a
+      callback with libcurl 8.22.0 or later (older versions return [None] or remove the
+      handle there). The handle stays in the multi and its result is lost: a later
+      [remove_finished] does not return it, so remove it with {!remove}. *)
   val remove_finished : mt -> (t * curlCode) option
 
   (** destroy multi handle (all transfers are stopped, but individual {!type: Curl.t} handles can be reused).
