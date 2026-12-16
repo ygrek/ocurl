@@ -776,13 +776,55 @@ static Connection* allocConnection(CURL* h)
     return connection;
 }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+#define OCURL_THREAD_LOCAL __declspec(thread)
+#elif defined(__GNUC__)
+#define OCURL_THREAD_LOCAL __thread
+#else
+#define OCURL_THREAD_LOCAL _Thread_local
+#endif
+
+/* Whether this thread released the OCaml runtime lock to call into libcurl. libcurl also
+   runs some callbacks from stubs that keep the lock, e.g. the debug function from
+   curl_easy_setopt, so callbacks acquire the lock only if it was released. This relies
+   on every release around libcurl going through these functions, and on libcurl calling
+   callbacks on the calling thread. */
+static OCURL_THREAD_LOCAL int runtime_released = 0;
+
+/* The flag is set only while the lock is released: releasing can run OCaml signal
+   handlers, which may raise or call stubs. */
+static void release_runtime(void)
+{
+    caml_release_runtime_system();
+    runtime_released = 1;
+}
+
+static void acquire_runtime(void)
+{
+    runtime_released = 0;
+    caml_acquire_runtime_system();
+}
+
+/* Returns whether it acquired the lock, for callback_release_runtime. */
+static int callback_acquire_runtime(void)
+{
+    int released = runtime_released;
+    if (released) acquire_runtime();
+    return released;
+}
+
+static void callback_release_runtime(int acquired)
+{
+    if (acquired) release_runtime();
+}
+
 static Connection *newConnection(void)
 {
     CURL* h;
 
-    caml_release_runtime_system();
+    release_runtime();
     h = curl_easy_init();
-    caml_acquire_runtime_system();
+    acquire_runtime();
 
     return allocConnection(h);
 }
@@ -810,9 +852,9 @@ static void removeConnection(Connection *connection, int finalization)
     }
     else
     {
-      caml_release_runtime_system();
+      release_runtime();
       curl_easy_cleanup(connection->handle);
-      caml_acquire_runtime_system();
+      acquire_runtime();
     }
 
     connection->handle = NULL;
@@ -913,7 +955,7 @@ value caml_curl_alloc(Connection* conn)
 
 static size_t cb_WRITEFUNCTION(char *ptr, size_t size, size_t nmemb, void *data)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal2(result, str);
@@ -928,13 +970,13 @@ static size_t cb_WRITEFUNCTION(char *ptr, size_t size, size_t nmemb, void *data)
     size_t r = Is_exception_result(result) ? 0 : Int_val(result);
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return r;
 }
 
 static size_t cb_WRITEFUNCTION2(char *ptr, size_t size, size_t nmemb, void *data)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal2(result, str);
@@ -964,13 +1006,13 @@ static size_t cb_WRITEFUNCTION2(char *ptr, size_t size, size_t nmemb, void *data
 
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return r;
 }
 
 static size_t cb_WRITEFUNCTION_BUF(char *ptr, size_t size, size_t nmemb, void *data)
 {
-  caml_acquire_runtime_system();
+  int acquired = callback_acquire_runtime();
 
   CAMLparam0();
   CAMLlocal2(result, buf);
@@ -1009,13 +1051,13 @@ static size_t cb_WRITEFUNCTION_BUF(char *ptr, size_t size, size_t nmemb, void *d
 
   CAMLdrop;
 
-  caml_release_runtime_system();
+  callback_release_runtime(acquired);
   return r;
 }
 
 static size_t cb_READFUNCTION(void *ptr, size_t size, size_t nmemb, void *data)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal1(result);
@@ -1042,13 +1084,13 @@ static size_t cb_READFUNCTION(void *ptr, size_t size, size_t nmemb, void *data)
 
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return r;
 }
 
 static size_t cb_READFUNCTION2(void *ptr, size_t size, size_t nmemb, void *data)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal1(result);
@@ -1086,13 +1128,13 @@ static size_t cb_READFUNCTION2(void *ptr, size_t size, size_t nmemb, void *data)
 
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return r;
 }
 
 static size_t cb_HEADERFUNCTION(char *ptr, size_t size, size_t nmemb, void *data)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal2(result,str);
@@ -1107,7 +1149,7 @@ static size_t cb_HEADERFUNCTION(char *ptr, size_t size, size_t nmemb, void *data
     size_t r = Is_exception_result(result) ? 0 : Int_val(result);
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return r;
 }
 
@@ -1117,7 +1159,7 @@ static int cb_PROGRESSFUNCTION(void *data,
                             double ulTotal,
                             double ulNow)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal1(result);
@@ -1137,7 +1179,7 @@ static int cb_PROGRESSFUNCTION(void *data,
     int r = Is_exception_result(result) ? 1 : Bool_val(result);
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return r;
 }
 
@@ -1147,7 +1189,7 @@ static int cb_XFERINFOFUNCTION(void *data,
                               curl_off_t ulTotal,
                               curl_off_t ulNow)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal1(result);
@@ -1167,7 +1209,7 @@ static int cb_XFERINFOFUNCTION(void *data,
     int r = Is_exception_result(result) ? 1 : Bool_val(result);
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return r;
 }
 
@@ -1178,7 +1220,7 @@ static int cb_PREREQFUNCTION(void *data,
                              int conn_primary_port,
                              int conn_local_port)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal1(result);
@@ -1198,7 +1240,7 @@ static int cb_PREREQFUNCTION(void *data,
     int r = Is_exception_result(result) ? 1 : Bool_val(result);
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return r;
 }
 #endif
@@ -1209,7 +1251,7 @@ static int cb_DEBUGFUNCTION(CURL *debugConnection,
                          size_t bufferLength,
                          void *data)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal3(camlDebugConnection, camlInfoType, camlMessage);
@@ -1229,7 +1271,7 @@ static int cb_DEBUGFUNCTION(CURL *debugConnection,
 
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return 0;
 }
 
@@ -1237,7 +1279,7 @@ static curlioerr cb_IOCTLFUNCTION(CURL *ioctl,
                                int cmd,
                                void *data)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal3(camlResult, camlConnection, camlCmd);
@@ -1285,7 +1327,7 @@ static curlioerr cb_IOCTLFUNCTION(CURL *ioctl,
     }
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return result;
 }
 
@@ -1294,7 +1336,7 @@ static int cb_SEEKFUNCTION(void *data,
                         curl_off_t offset,
                         int origin)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal3(camlResult, camlOffset, camlOrigin);
@@ -1329,7 +1371,7 @@ static int cb_SEEKFUNCTION(void *data,
     }
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return result;
 }
 #endif
@@ -1338,7 +1380,7 @@ static curl_socket_t cb_OPENSOCKETFUNCTION(void *data,
                         curlsocktype purpose,
                         struct curl_sockaddr *addr)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal1(result);
@@ -1360,7 +1402,7 @@ static curl_socket_t cb_OPENSOCKETFUNCTION(void *data,
     }
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return sock;
 }
 
@@ -1368,7 +1410,7 @@ static curl_socket_t cb_OPENSOCKETFUNCTION2(void *data,
                         curlsocktype purpose,
                         struct curl_sockaddr *addr)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal5(result, v_sock_purpose, v_sockdomain, v_socktype, v_sockaddr_record);
@@ -1440,7 +1482,7 @@ static curl_socket_t cb_OPENSOCKETFUNCTION2(void *data,
 cleanup:
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return sock;
 }
 
@@ -1448,7 +1490,7 @@ static int cb_SOCKOPTFUNCTION(void *data,
                               curl_socket_t curlfd,
                               curlsocktype purpose)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal3(v_sock, v_sock_purpose, v_result);
@@ -1484,7 +1526,7 @@ static int cb_SOCKOPTFUNCTION(void *data,
 cleanup:
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return result;
 }
 
@@ -1494,7 +1536,7 @@ static int cb_SSH_KEYFUNCTION(CURL *easy,
                               enum curl_khmatch match,
                               void *clientp)
 {
-    caml_acquire_runtime_system();
+    int acquired = callback_acquire_runtime();
 
     CAMLparam0();
     CAMLlocal3(v_found, v_match, v_result);
@@ -1543,7 +1585,7 @@ static int cb_SSH_KEYFUNCTION(CURL *easy,
 
     CAMLdrop;
 
-    caml_release_runtime_system();
+    callback_release_runtime(acquired);
     return res;
 }
 
@@ -3196,7 +3238,20 @@ SETOPT_STRING( FTP_ACCOUNT)
 #endif
 
 #if HAVE_DECL_CURLOPT_COOKIELIST
-SETOPT_STRING( COOKIELIST)
+/* libcurl can call the debug function while it parses the string, and OCaml code
+   there can move an OCaml string, so pass a copy */
+static void handle_COOKIELIST(Connection *conn, value option)
+{
+    CAMLparam1(option);
+    char *s = strdup_ml(option);
+    CURLcode result = curl_easy_setopt(conn->handle, CURLOPT_COOKIELIST, s);
+
+    free(s);
+    if (result != CURLE_OK)
+        raiseError(conn, result);
+
+    CAMLreturn0;
+}
 #endif
 
 #if HAVE_DECL_CURLOPT_IGNORE_CONTENT_LENGTH
@@ -4214,9 +4269,9 @@ value caml_curl_easy_perform(value conn)
 
     checkConnection(connection);
 
-    caml_release_runtime_system();
+    release_runtime();
     result = curl_easy_perform(connection->handle);
-    caml_acquire_runtime_system();
+    acquire_runtime();
 
     if (result != CURLE_OK)
         raiseError(connection, result);
@@ -4947,9 +5002,9 @@ value caml_curl_pause(value conn, value opts)
     opts = Field(opts,1);
   }
 
-  caml_release_runtime_system();
+  release_runtime();
   result = curl_easy_pause(connection->handle,bitmask);
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   if (result != CURLE_OK)
     raiseError(connection, result);
@@ -5151,9 +5206,9 @@ value caml_curl_multi_cleanup(value handle)
   }
 #endif
 
-  caml_release_runtime_system();
+  release_runtime();
   CURLMcode rc = curl_multi_cleanup(h->handle);
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   caml_remove_generational_global_root(&h->values);
 
@@ -5199,9 +5254,9 @@ value caml_curlm_remove_finished(value v_multi)
 
   multi_handle = CURLM_val(v_multi);
 
-  caml_release_runtime_system();
+  release_runtime();
   handle = curlm_remove_finished(multi_handle,&result);
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   if (NULL == handle)
   {
@@ -5302,9 +5357,9 @@ value caml_curl_multi_wait(value v_timeout_ms, value v_extra_fds, value v_multi)
   struct curl_waitfd *extra_fds = convert_extra_fds(v_extra_fds, &nr_extra_fds);
   CURLMcode rc;
 
-  caml_release_runtime_system();
+  release_runtime();
   rc = curl_multi_wait(multi_handle, extra_fds, nr_extra_fds, timeout_ms, &numfds);
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   if (extra_fds != NULL) {
     update_extra_fds(v_extra_fds, extra_fds);
@@ -5326,13 +5381,13 @@ value caml_curl_multi_poll(value v_timeout_ms, value v_extra_fds, value v_multi)
   struct curl_waitfd *extra_fds = convert_extra_fds(v_extra_fds, &nr_extra_fds);
   CURLMcode rc;
 
-  caml_release_runtime_system();
+  release_runtime();
 #if HAVE_DECL_CURL_MULTI_POLL
   rc = curl_multi_poll(multi_handle, extra_fds, nr_extra_fds, timeout_ms, &numfds);
 #else
   rc = curl_multi_wait(multi_handle, extra_fds, nr_extra_fds, timeout_ms, &numfds);
 #endif
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   if (extra_fds != NULL) {
     update_extra_fds(v_extra_fds, extra_fds);
@@ -5346,7 +5401,7 @@ value caml_curl_multi_poll(value v_timeout_ms, value v_extra_fds, value v_multi)
 
 static int curlm_closesocket_cb(void *data, curl_socket_t socket)
 {
-  caml_acquire_runtime_system();
+  int acquired = callback_acquire_runtime();
 
   CAMLparam0();
   CAMLlocal1(camlResult);
@@ -5360,7 +5415,7 @@ static int curlm_closesocket_cb(void *data, curl_socket_t socket)
   }
   CAMLdrop;
 
-  caml_release_runtime_system();
+  callback_release_runtime(acquired);
   return result;
 }
 
@@ -5379,17 +5434,17 @@ value caml_curl_multi_add_handle(value v_multi, value v_easy)
   conn->multi = Multi_val(v_multi);
 
   /* may invoke callbacks so need to be consistent with locks */
-  caml_release_runtime_system();
+  release_runtime();
   rc = curl_multi_add_handle(multi, conn->handle);
   if (CURLM_OK != rc)
   {
-    caml_acquire_runtime_system();
+    acquire_runtime();
     /* not added, revert */
     conn->multi = previous_multi;
     conn->refcount--;
     check_mcode("curl_multi_add_handle",rc);
   }
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   /* only once added, so a failed add leaves the handle unchanged; these cannot fail */
   if (Field(Multi_val(v_multi)->values, curlmopt_closesocket_function) != Val_unit)
@@ -5411,11 +5466,11 @@ value caml_curl_multi_remove_handle(value v_multi, value v_easy)
   Connection* conn = Connection_val(v_easy);
 
   /* may invoke callbacks so need to be consistent with locks */
-  caml_release_runtime_system();
+  release_runtime();
   rc = curl_multi_remove_handle(multi, conn->handle);
   if (CURLM_OK == rc)
     curlm_clear_closesocket(conn->handle);
-  caml_acquire_runtime_system();
+  acquire_runtime();
   /* Only the multi that holds the handle drops its reference. libcurl also
      returns CURLM_OK for a handle that is in no multi, e.g. one already removed
      or returned by remove_finished. */
@@ -5435,9 +5490,9 @@ value caml_curl_multi_perform_all(value v_multi)
   int still_running = 0;
   CURLM* h = CURLM_val(v_multi);
 
-  caml_release_runtime_system();
+  release_runtime();
   while (CURLM_CALL_MULTI_PERFORM == curl_multi_perform(h, &still_running));
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   CAMLreturn(Val_int(still_running));
 }
@@ -5491,11 +5546,11 @@ value caml_curl_multi_socket_action(value v_multi, value v_fd, value v_kind)
 
 /*  fprintf(stdout,"fd %u kind %u\n",socket, kind); fflush(stdout); */
 
-  caml_release_runtime_system();
+  release_runtime();
   do {
     rc = curl_multi_socket_action(h, socket, kind, &still_running);
   } while (rc == CURLM_CALL_MULTI_PERFORM);
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   check_mcode("curl_multi_socket_action",rc);
 
@@ -5509,11 +5564,11 @@ value caml_curl_multi_socket_all(value v_multi)
   CURLMcode rc = CURLM_OK;
   CURLM* h = CURLM_val(v_multi);
 
-  caml_release_runtime_system();
+  release_runtime();
   do {
     rc = curl_multi_socket_all(h, &still_running);
   } while (rc == CURLM_CALL_MULTI_PERFORM);
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   check_mcode("curl_multi_socket_all",rc);
 
@@ -5522,7 +5577,7 @@ value caml_curl_multi_socket_all(value v_multi)
 
 static int curlm_sock_cb(CURL *e, curl_socket_t sock, int what, void *cbp, void *sockp)
 {
-  caml_acquire_runtime_system();
+  int acquired = callback_acquire_runtime();
 
   CAMLparam0();
   CAMLlocal2(v_what,csock);
@@ -5547,7 +5602,7 @@ static int curlm_sock_cb(CURL *e, curl_socket_t sock, int what, void *cbp, void 
                  csock, v_what);
   CAMLdrop;
 
-  caml_release_runtime_system();
+  callback_release_runtime(acquired);
   return 0;
 }
 
@@ -5566,14 +5621,14 @@ value caml_curl_multi_socketfunction(value v_multi, value v_cb)
 
 static int curlm_timer_cb(CURLM *multi, long timeout_ms, void *userp)
 {
-  caml_acquire_runtime_system();
+  int acquired = callback_acquire_runtime();
 
   CAMLparam0();
   (void)multi;
   caml_callback(Field(((ml_multi_handle*)userp)->values,curlmopt_timer_function), Val_long(timeout_ms));
   CAMLdrop;
 
-  caml_release_runtime_system();
+  callback_release_runtime(acquired);
   return 0;
 }
 
@@ -5848,9 +5903,9 @@ value caml_curl_ws_meta(value conn_v)
   Connection *conn = Connection_val(conn_v);
   const struct curl_ws_frame* frame;
 
-  caml_release_runtime_system();
+  release_runtime();
   frame = curl_ws_meta(conn->handle);
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   if (frame == NULL) {
     // No WebSocket frame information available
@@ -5879,10 +5934,10 @@ value caml_curl_ws_send(value conn_v, value buffer_v, value flags_v)
   memcpy(buffer, String_val(buffer_v), buffer_len);
   int flags = curlWSFlag_list_to_int(flags_v);
 
-  caml_release_runtime_system();
+  release_runtime();
   result = curl_ws_send(conn->handle, buffer, buffer_len, &sent, 0, flags);
   caml_stat_free(buffer);
-  caml_acquire_runtime_system();
+  acquire_runtime();
 
   if (result != CURLE_OK) {
     raiseError(conn, result);

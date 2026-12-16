@@ -33,12 +33,14 @@
  (names
   opar
   ocurl_test_threads
+  test_debugfunction_setopt
   test_postfields
   test_ws)
  (libraries curl threads)
  (modules
   opar
   ocurl_test_threads
+  test_debugfunction_setopt
   test_postfields
   test_ws))
 
@@ -70,6 +72,10 @@
 (rule
  (alias runtest)
  (action (run ./test_closesocket.exe)))
+
+(rule
+ (alias runtest)
+ (action (run ./test_debugfunction_setopt.exe)))
 
 (rule
  (alias runtest)
