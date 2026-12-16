@@ -40,6 +40,10 @@
   [Multi.cleanup]. A failed [Multi.add] no longer replaces the function of the
   multi the handle is in.
   (@lukepalmer, #142)
+* Fix a deadlock when libcurl runs a callback from a call that keeps the
+  OCaml runtime lock, e.g. the debug function from [set_cookielist]. Such
+  callbacks now run during the call.
+  (@lukepalmer, #144)
 
 ## 0.10.1 - 25 Oct 2026
 
